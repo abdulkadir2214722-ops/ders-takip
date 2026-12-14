@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Haftalık Ders Takip</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>
+    /* Renk değişkenleri ve otomatik açık/koyu tema uyumu */
+    :root {
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      --bg: #f6f5f1;
+      --card: #ffffff;
+      --tx: #1d1d1b;
+      --mut: #6f6e68;
+      --bd: #e3e1d9;
+      --ac: #2f6f5e;
+      --acb: #ffffff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #16171a;
+        --card: #202226;
+        --tx: #ecebe6;
+        --mut: #9a9a94;
+        --bd: #33353a;
+        --ac: #5cb89f;
+        --acb: #0e1a16;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #16171a;
+      --card: #202226;
+      --tx: #ecebe6;
+      --mut: #9a9a94;
+      --bd: #33353a;
+      --ac: #5cb89f;
+      --acb: #0e1a16;
+    }
+
+    html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--tx);
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding-bottom: 54px;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Üst başlık ve kontrol çubuğu */
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button, select, input {
+      font: inherit;
+      color: var(--tx);
+    }
+
+    button {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 6px 11px;
+      cursor: pointer;
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+
+    button:hover { border-color: var(--ac); }
+    button:active { opacity: 0.8; }
+
+    button.p {
+      background: var(--ac);
+      color: var(--acb);
+      border-color: var(--ac);
+    }
+
+    button.x {
+      padding: 2px 8px;
+      color: var(--mut);
+    }
+
+    button.x:hover {
+      color: #d9534f;
+      border-color: #d9534f;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* 7 günlük program ızgarası */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 10px;
+    }
+
+    .day {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .day.today {
+      border-color: var(--ac);
+      box-shadow: 0 0 0 1px var(--ac);
+    }
+
+    .day h2 {
+      font-size: 15px;
+      margin: 0 0 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .day h2 span {
+      color: var(--mut);
+      font-weight: 400;
+      font-size: 13px;
+    }
+
+    /* Ders blokları */
+    .slot {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      padding: 6px 0;
+      border-top: 1px solid var(--bd);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .slot.edit-row {
+      cursor: default;
+      user-select: auto;
+    }
+
+    .slot.done .nm {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
+
+    .slot input[type=checkbox] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--ac);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .tm {
+      color: var(--mut);
+      font-size: 13px;
+      min-width: 92px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type=time], select, input[type=text] {
+      background: var(--bg);
+      border: 1px solid var(--bd);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+
+    input[type=time] { width: 84px; }
+    select { flex: 1; min-width: 0; }
+
+    .add {
+      margin-top: 6px;
+      width: 100%;
+      border-style: dashed;
+      color: var(--mut);
+    }
+
+    /* Dersler yönetim modal penceresi */
+    .dlg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 20;
+    }
+
+    .box {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 14px;
+      padding: 16px;
+      max-width: 460px;
+      width: 100%;
+      max-height: 85vh;
+      overflow: auto;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+    }
+
+    .sr {
+      display: flex;
+      gap: 6px;
+      margin: 6px 0;
+      align-items: center;
+    }
+
+    .sr input[type=text] { flex: 1; }
+    .sr input[type=color] {
+      width: 34px;
+      height: 30px;
+      border: none;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .muted {
+      color: var(--mut);
+      font-size: 13px;
+    }
+
+    /* Sağ alt bulut senkronizasyon durum göstergesi */
+    #st {
+      position: fixed;
+      right: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      font-size: 12px;
+      color: var(--mut);
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 999px;
+      padding: 4px 12px;
+      z-index: 5;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Üst bildirim balonu */
+    #toast {
+      position: fixed;
+      left: 50%;
+      top: 16px;
+      transform: translateX(-50%);
+      background: var(--ac);
+      color: var(--acb);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+  <div id="st">Buluta bağlanıyor…</div>
+  <div id="toast"></div>
+  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+
+  <!-- Firebase Compat SDK (Hem tarayıcı önizlemesinde hem de bağımsız HTML dosyası olarak sorunsuz çalışır) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <script>
+    // Firebase Yapılandırma Bilgileri
+    const firebaseConfig = {
+      apiKey: "AIzaSyBuLmozYjNKVv5uXhrh_ZQtBJNbr4wmuWc",
+      authDomain: "ders-takip-212e5.firebaseapp.com",
+      databaseURL: "https://ders-takip-212e5-default-rtdb.firebaseio.com",
+      projectId: "ders-takip-212e5",
+      storageBucket: "ders-takip-212e5.firebasestorage.app",
+      messagingSenderId: "317151216129",
+      appId: "1:317151216129:web:fb0fb5efee2bb6d6d0b600"
+    };
+
+    const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+    const KEY = 'dersTakipV1';
+    const uid = () => Math.random().toString(36).slice(2, 9);
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    // Varsayılan ders listesi
+    const SUBS = [
+      ['par', 'Paragraf', '#e07a5f'],
+      ['alan', 'Alan', '#3d85c6'],
+      ['tar', 'Tarih', '#b08a3e'],
+      ['cog', 'Coğrafya', '#5aa469'],
+      ['mat', 'Matematik', '#8e6bbf'],
+      ['egt', 'Eğitim Bilimleri', '#d1608a'],
+      ['mev', 'Mevzuat', '#4aa3a2'],
+      ['den', 'Branş Deneme', '#7a7a7a'],
+      ['aln', 'ALANUR', '#7a7a7a'],
+      ['etp', 'ELİF TOPER', '#7a7a7a'],
+      ['nis', 'ELİF NİSA', '#7a7a7a'],
+      ['hat', 'HATİCE', '#7a7a7a'],
+      ['ber', 'BEREN LİVA', '#7a7a7a']
+    ];
+
+    // Varsayılan haftalık program şablonu
+    const TPL = [
+      ['08:00-08:30 par', '08:45-11:00 alan', '12:00-14:00 alan', '14:30-16:00 alan', '16:30-18:00 tar', '19:00-20:30 tar', '21:30-22:30 hat'],
+      ['08:00-08:30 mat', '08:45-11:00 egt', '12:00-14:00 egt', '14:30-16:30 cog', '18:00-19:00 aln', '19:00-20:00 etp', '20:30-21:30 nis'],
+      ['08:00-08:30 par', '08:45-11:00 alan', '12:00-14:00 alan', '14:30-16:00 alan', '16:30-18:00 tar', '19:00-20:00 tar', '21:00-22:00 ber'],
+      ['08:00-08:30 mat', '08:45-11:00 egt', '12:00-14:00 egt', '14:30-16:30 mev', '18:00-19:00 aln', '19:00-20:00 etp', '20:30-21:30 nis', '21:30-22:30 hat'],
+      ['08:00-08:30 par', '08:45-11:00 alan', '12:00-14:00 alan', '14:30-16:00 alan', '16:30-18:00 cog', '19:00-21:00 cog'],
+      ['08:00-09:30 mev', '09:30-11:00 alan', '12:00-14:00 alan', '14:30-16:00 tar', '16:30-18:00 tar', '20:30-21:30 nis'],
+      ['09:30-11:00 den', '12:30-14:00 den', '14:30-16:00 cog', '16:30-18:00 egt']
+    ];
+
+    // Başlangıç veri yapısını oluşturur
+    function defaults() {
+      const tpl = TPL.map((d, i) => d.map((x, j) => {
+        const m = x.match(/^(\d\d:\d\d)-(\d\d:\d\d) (\w+)$/);
+        return { id: 'd' + i + '_' + j, s: m[1], e: m[2], sub: m[3] };
+      }));
+      return {
+        subjects: SUBS.map(a => ({ id: a[0], name: a[1], color: a[2] })),
+        tpl,
+        weeks: {
+          '2026-12-14': {
+            days: JSON.parse(JSON.stringify(tpl)),
+            done: { d3_7: 1 }
+          }
+        }
+      };
+    }
+
+    // Firebase boş dizileri ve boş nesneleri temizlediği için veriyi normalize eder
+    function sanitizeState(raw) {
+      const def = defaults();
+      if (!raw || typeof raw !== 'object') return def;
+
+      const subjects = Array.isArray(raw.subjects)
+        ? raw.subjects.filter(Boolean)
+        : (raw.subjects && typeof raw.subjects === 'object' ? Object.values(raw.subjects).filter(Boolean) : def.subjects);
+
+      const normalizeDays = (daysArr, fallbackDays) => {
+        const res = [];
+        for (let i = 0; i < 7; i++) {
+          const dayItem = daysArr && daysArr[i];
+          if (Array.isArray(dayItem)) {
+            res.push(dayItem.filter(Boolean));
+          } else if (dayItem && typeof dayItem === 'object') {
+            res.push(Object.values(dayItem).filter(Boolean));
+          } else {
+            res.push(fallbackDays ? JSON.parse(JSON.stringify(fallbackDays[i])) : []);
+          }
+        }
+        return res;
+      };
+
+      const tpl = normalizeDays(raw.tpl, def.tpl);
+      const weeks = {};
+      if (raw.weeks && typeof raw.weeks === 'object') {
+        Object.keys(raw.weeks).forEach(k => {
+          const w = raw.weeks[k];
+          if (w && typeof w === 'object') {
+            weeks[k] = {
+              days: normalizeDays(w.days, tpl),
+              done: (w.done && typeof w.done === 'object') ? w.done : {}
+            };
+          }
+        });
+      }
+
+      return {
+        subjects: subjects.length ? subjects : def.subjects,
+        tpl,
+        weeks
+      };
+    }
+
+    function loadLocal() {
+      try {
+        const x = JSON.parse(localStorage.getItem(KEY));
+        return x && x.tpl ? sanitizeState(x) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    let S = loadLocal() || defaults();
+    let dbRef = null;
+    let saveTimer = null;
+    let toastTimer = null;
+    let isRemoteUpdate = false;
+
+    function status(t) {
+      const e = document.getElementById('st');
+      if (e) e.textContent = t;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(S));
+      } catch (e) {}
+    }
+
+    // Hem yerel depolamaya hem de Firebase Realtime Database'e kaydeder
+    function save() {
+      saveLocal();
+      if (!dbRef || isRemoteUpdate) return;
+      clearTimeout(saveTimer);
+      status('Kaydediliyor…');
+      saveTimer = setTimeout(pushToCloud, 300);
+    }
+
+    async function pushToCloud() {
+      if (!dbRef) return;
+      try {
+        await dbRef.set({
+          state: S,
+          updatedAt: Date.now()
+        });
+        status('☁ Bulutla senkronize');
+      } catch (err) {
+        console.error('Firebase yazma hatası:', err);
+        status('⚠ Buluta yazılamadı (Kuralları kontrol edin)');
+      }
+    }
+
+    // Firebase Realtime Database bağlantısını başlatır ve canlı dinleyici kurar
+    function initFirebase() {
+      try {
+        if (typeof firebase === 'undefined') {
+          status('⚠ Çevrimdışı mod (SDK yüklenemedi)');
+          return;
+        }
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.database();
+        dbRef = db.ref('dersTakip/v1');
+
+        // Bağlantı durumunu izle
+        db.ref('.info/connected').on('value', snap => {
+          if (snap.val() === true) {
+            status('☁ Bulutla senkronize');
+          } else {
+            status('⏳ Buluta bağlanılıyor…');
+          }
+        });
+
+        // Buluttaki değişiklikleri gerçek zamanlı dinle
+        dbRef.on('value', snapshot => {
+          const val = snapshot.val();
+          if (val && val.state) {
+            isRemoteUpdate = true;
+            S = sanitizeState(val.state);
+            saveLocal();
+            render();
+            isRemoteUpdate = false;
+            status('☁ Bulutla senkronize');
+          } else {
+            // Veritabanı henüz boşsa mevcut yerel veriyi buluta ilk kez yükle
+            pushToCloud();
+          }
+        }, err => {
+          console.error('Firebase okuma hatası:', err);
+          status('⚠ Bulut erişim hatası');
+        });
+      } catch (e) {
+        console.error('Firebase başlatma hatası:', e);
+        status('⚠ Yerel mod aktif');
+      }
+    }
+
+    // Tarih ve hafta yardımcıları
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const monday = d => {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+      return x;
+    };
+
+    let cur = monday(new Date());
+    let edit = false;
+    let dlg = false;
+
+    function week() {
+      const k = iso(cur);
+      if (!S.weeks[k]) {
+        S.weeks[k] = {
+          days: JSON.parse(JSON.stringify(S.tpl)),
+          done: {}
+        };
+      }
+      if (!S.weeks[k].done) S.weeks[k].done = {};
+      return S.weeks[k];
+    }
+
+    const sub = id => S.subjects.find(x => x.id === id);
+
+    // Ana arayüzü oluşturur (Üstteki yüzde/süre özeti kutusu kaldırılmıştır)
+    function render() {
+      const W = week();
+      const todayK = iso(new Date());
+      const end = new Date(cur);
+      end.setDate(end.getDate() + 6);
+      const L = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+
+      let h = `<div class="top">
+        <h1>📚 Haftalık Ders Takip</h1>
+        <div class="row">
+          <button data-a="prev" title="Önceki hafta">‹</button>
+          <b>${L(cur)} – ${L(end)}</b>
+          <button data-a="next" title="Sonraki hafta">›</button>
+          <button data-a="today">Bu hafta</button>
+        </div>
+        <div class="row">
+          <button data-a="edit" class="${edit ? 'p' : ''}">${edit ? '✓ Bitti' : '✎ Düzenle'}</button>
+          <button data-a="subs">Dersler</button>
+          <button data-a="export" title="Yedek dosyasını indir">Dışa Aktar</button>
+          <button data-a="import" title="Yedek dosyasını yükle">İçe Aktar</button>
+        </div>
+      </div>`;
+
+      if (edit) {
+        h += `<div class="row" style="margin-bottom:10px">
+          <button data-a="setdef">Bu haftayı varsayılan program yap</button>
+          <button data-a="fromdef">Bu haftayı varsayılandan yenile</button>
+        </div>`;
+      }
+
+      h += `<div class="grid">`;
+      W.days.forEach((d, i) => {
+        const dt = new Date(cur);
+        dt.setDate(dt.getDate() + i);
+        h += `<div class="day ${iso(dt) === todayK ? 'today' : ''}">
+          <h2>${DAYS[i]}<span>${L(dt)}</span></h2>`;
+
+        (d || []).forEach(s => {
+          const sb = sub(s.sub);
+          const isDone = !!(W.done && W.done[s.id]);
+
+          if (edit) {
+            h += `<div class="slot edit-row">
+              <input type="time" value="${s.s}" data-f="s" data-d="${i}" data-i="${s.id}">
+              <input type="time" value="${s.e}" data-f="e" data-d="${i}" data-i="${s.id}">
+              <select data-f="sub" data-d="${i}" data-i="${s.id}">
+                <option value="">—</option>
+                ${S.subjects.map(x => `<option value="${x.id}" ${x.id === s.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+              </select>
+              <button class="x" data-a="del" data-d="${i}" data-i="${s.id}" title="Bloğu sil">✕</button>
+            </div>`;
+          } else {
+            h += `<label class="slot ${isDone ? 'done' : ''}">
+              <input type="checkbox" ${isDone ? 'checked' : ''} data-a="chk" data-i="${s.id}">
+              <span class="tm">${s.s} – ${s.e}</span>
+              <span class="dot" style="background:${sb ? sb.color : '#999'}"></span>
+              <span class="nm">${esc(sb ? sb.name : '—')}</span>
+            </label>`;
+          }
+        });
+
+        if (edit) {
+          h += `<button class="add" data-a="add" data-d="${i}">+ Blok ekle</button>`;
+        }
+        h += `</div>`;
+      });
+      h += `</div>`;
+
+      if (dlg) {
+        h += `<div class="dlg" data-a="closedlg">
+          <div class="box">
+            <h2 style="margin-top:0">Dersler</h2>
+            <p class="muted">Adı veya rengi değiştirince programdaki tüm bloklara ve buluta anında yansır.</p>
+            ${S.subjects.map(x => `
+              <div class="sr">
+                <input type="color" value="${x.color}" data-sf="color" data-s="${x.id}">
+                <input type="text" value="${esc(x.name)}" data-sf="name" data-s="${x.id}">
+                <button class="x" data-a="delsub" data-s="${x.id}" title="Dersi sil">✕</button>
+              </div>
+            `).join('')}
+            <div class="row" style="margin-top:12px; justify-content:space-between">
+              <button data-a="addsub">+ Ders ekle</button>
+              <button class="p" data-a="closex">Kapat</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      document.getElementById('app').innerHTML = h;
+    }
+
+    function findSlot(W, d, id) {
+      return (W.days[d] || []).find(s => s.id === id);
+    }
+
+    function exportData() {
+      try {
+        const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ders-takip-yedek-${iso(new Date())}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Yedek dosyası indirildi');
+      } catch (err) {
+        showToast('Dışa aktarma sırasında hata oluştu');
+      }
+    }
+
+    document.getElementById('importFile').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && parsed.tpl && parsed.weeks) {
+            S = sanitizeState(parsed);
+            save();
+            render();
+            showToast('Yedek yüklendi ve buluta aktarıldı!');
+          } else {
+            showToast('Geçersiz yedek dosyası');
+          }
+        } catch (err) {
+          showToast('Dosya okunamadı');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    });
+
+    document.addEventListener('click', e => {
+      const t = e.target.closest('[data-a]');
+      if (!t) return;
+      const a = t.dataset.a;
+      const W = week();
+
+      if (a === 'closedlg') {
+        if (e.target !== t) return;
+        dlg = false;
+      } else if (a === 'closex') {
+        dlg = false;
+      } else if (a === 'chk') {
+        if (t.checked) W.done[t.dataset.i] = 1;
+        else delete W.done[t.dataset.i];
+      } else if (a === 'prev') {
+        cur.setDate(cur.getDate() - 7);
+        render();
+        return;
+      } else if (a === 'next') {
+        cur.setDate(cur.getDate() + 7);
+        render();
+        return;
+      } else if (a === 'today') {
+        cur = monday(new Date());
+        render();
+        return;
+      } else if (a === 'edit') {
+        edit = !edit;
+        render();
+        return;
+      } else if (a === 'subs') {
+        dlg = true;
+        render();
+        return;
+      } else if (a === 'export') {
+        exportData();
+        return;
+      } else if (a === 'import') {
+        document.getElementById('importFile').click();
+        return;
+      } else if (a === 'add') {
+        const d = W.days[+t.dataset.d];
+        const l = d[d.length - 1];
+        d.push({ id: uid(), s: l ? l.e : '09:00', e: l ? l.e : '10:00', sub: '' });
+      } else if (a === 'del') {
+        const d = W.days[+t.dataset.d];
+        W.days[+t.dataset.d] = d.filter(s => s.id !== t.dataset.i);
+      } else if (a === 'setdef') {
+        S.tpl = JSON.parse(JSON.stringify(W.days));
+        showToast('Varsayılan program güncellendi');
+      } else if (a === 'fromdef') {
+        W.days = JSON.parse(JSON.stringify(S.tpl));
+        W.done = {};
+        showToast('Hafta varsayılandan yenilendi');
+      } else if (a === 'addsub') {
+        S.subjects.push({ id: uid(), name: 'Yeni ders', color: '#888888' });
+      } else if (a === 'delsub') {
+        const id = t.dataset.s;
+        S.subjects = S.subjects.filter(x => x.id !== id);
+        Object.values(S.weeks).forEach(w => w.days.forEach(d => d.forEach(s => { if (s.sub === id) s.sub = ''; })));
+        S.tpl.forEach(d => d.forEach(s => { if (s.sub === id) s.sub = ''; }));
+      }
+
+      save();
+      render();
+    });
+
+    document.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.f) {
+        const s = findSlot(week(), +t.dataset.d, t.dataset.i);
+        if (s) s[t.dataset.f] = t.value;
+      } else if (t.dataset.sf) {
+        const s = sub(t.dataset.s);
+        if (s) s[t.dataset.sf] = t.value || 'Ders';
+      } else {
+        return;
+      }
+      save();
+      render();
+    });
+
+    render();
+    initFirebase();
+  </script>
+</body>
+</html>
